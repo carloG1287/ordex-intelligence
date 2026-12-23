@@ -1,0 +1,37 @@
+{
+  "name": "ordex-intelligence",
+  "version": "0.1.0",
+  "private": true,
+  "packageManager": "pnpm@10.28.2",
+  "engines": {
+    "node": ">=22.18.0 <23"
+  },
+  "scripts": {
+    "setup": "node scripts/setup.mjs",
+    "dev": "pnpm -r --parallel --filter './apps/*' dev",
+    "lint": "eslint apps packages scripts tests",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "typecheck": "pnpm -r --workspace-concurrency=1 typecheck",
+    "build": "pnpm -r --workspace-concurrency=1 build",
+    "test": "pnpm test:db && pnpm test:dashboard && pnpm --filter @ordex-bi/api test",
+    "test:db": "node --test --experimental-test-isolation=none tests/database.test.mjs tests/health.test.mjs",
+    "db:generate": "pnpm --filter @ordex-bi/api exec prisma generate",
+    "db:validate": "pnpm --filter @ordex-bi/api exec prisma validate",
+    "db:migrate": "pnpm --filter @ordex-bi/api exec prisma migrate deploy",
+    "db:seed": "pnpm --filter @ordex-bi/api seed",
+    "test:dashboard": "node --test --experimental-test-isolation=none tests/dashboard.test.mjs tests/service.test.mjs",
+    "test:browser": "node tests/dashboard.browser.mjs",
+    "test:showcase": "node tests/showcase.browser.mjs"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "0.4.3",
+    "@eslint/js": "9.39.4",
+    "@types/node": "22.19.19",
+    "eslint": "9.39.4",
+    "prettier": "3.8.3",
+    "typescript": "5.9.3",
+    "typescript-eslint": "8.59.1",
+    "playwright": "1.56.1"
+  }
+}

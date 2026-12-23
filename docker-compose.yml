@@ -1,0 +1,108 @@
+name: ordex-bi
+
+x-service: &service
+  restart: 'on-failure:3'
+  security_opt: [no-new-privileges:true]
+  logging:
+    driver: json-file
+    options:
+      max-size: '${LOG_MAX_SIZE:-10m}'
+      max-file: '${LOG_MAX_FILES:-3}'
+
+x-app: &app
+  <<: *service
+  init: true
+  cap_drop: [ALL]
+  user: node
+
+x-health: &health
+  interval: 30s
+  timeout: 8s
+  retries: 3
+  start_period: 60s
+
+services:
+  web:
+    <<: *app
+    build:
+      context: .
+      dockerfile: infrastructure/docker/Dockerfile
+      target: web-prod
+    mem_limit: 1024m
+    cpus: 0.75
+    networks: [app]
+    ports:
+      - '127.0.0.1:${WEB_PORT:-3100}:3100'
+    environment:
+      DEMO_DATE: '${DEMO_DATE:-2026-12-22}'
+      API_ORIGIN: http://api:4100
+    depends_on:
+      api:
+        condition: service_healthy
+    healthcheck:
+      <<: *health
+      test:
+        [
+          'CMD',
+          'node',
+          '-e',
+          "fetch('http://127.0.0.1:3100/estado').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))",
+        ]
+  api:
+    <<: *app
+    build:
+      context: .
+      dockerfile: infrastructure/docker/Dockerfile
+      target: api-prod
+    mem_limit: 640m
+    cpus: 0.5
+    networks: [app, data]
+    ports:
+      - '127.0.0.1:${API_PORT:-4100}:4100'
+    environment:
+      API_HOST: 0.0.0.0
+      API_PORT: '4100'
+      ENABLE_DOCS: '${ENABLE_DOCS:-false}'
+      DATABASE_URL: 'postgresql://ordex_demo:${APP_PASSWORD:?Run setup}@postgres:5432/ordex_bi_demo?schema=public&connect_timeout=3&connection_limit=5'
+      DEMO_SEED: '${DEMO_SEED:-42307}'
+      DEMO_DATE: '${DEMO_DATE:-2026-12-22}'
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      <<: *health
+      test:
+        [
+          'CMD',
+          'node',
+          '-e',
+          "fetch('http://127.0.0.1:4100/api/v1/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))",
+        ]
+  postgres:
+    <<: *service
+    image: postgres:17-bookworm
+    command:
+      ['postgres', '-c', 'shared_buffers=96MB', '-c', 'max_connections=25', '-c', 'timezone=UTC']
+    mem_limit: 512m
+    cpus: 0.5
+    networks: [data]
+    environment:
+      POSTGRES_DB: ordex_bi_demo
+      POSTGRES_PASSWORD: '${POSTGRES_PASSWORD:?Run setup}'
+      APP_PASSWORD: '${APP_PASSWORD:?Run setup}'
+      POSTGRES_INITDB_ARGS: '--encoding=UTF8 --auth-host=scram-sha-256'
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+      - ./infrastructure/docker/init.sh:/docker-entrypoint-initdb.d/01-ordex.sh:ro
+    healthcheck:
+      <<: *health
+      test: ['CMD-SHELL', 'pg_isready -h 127.0.0.1 -U ordex_demo -d ordex_bi_demo']
+networks:
+  app:
+    name: ordex-bi-app
+  data:
+    name: ordex-bi-data
+    internal: true
+volumes:
+  postgres-data:
+    name: ordex-bi-postgres-data

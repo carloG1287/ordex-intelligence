@@ -1,0 +1,9 @@
+# Apply after the production overlay for the loopback-only development instance.
+services:
+  api:
+    environment:
+      APP_MODE: private-development
+      ENABLE_DOCS: 'true'
+    env_file:
+      - path: .env.private
+        required: false

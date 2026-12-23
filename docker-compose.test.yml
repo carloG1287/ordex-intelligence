@@ -1,0 +1,42 @@
+name: ordex-bi
+services:
+  test-db:
+    image: postgres:17-bookworm
+    environment:
+      POSTGRES_DB: ordex_bi_test
+      POSTGRES_USER: ordex_test
+      POSTGRES_PASSWORD: ${TEST_DB_PASSWORD:?Use scripts/test-postgres.sh}
+    tmpfs:
+      - /var/lib/postgresql/data:size=256m
+    networks: [tests]
+    mem_limit: 512m
+    cpus: 0.5
+    security_opt: [no-new-privileges:true]
+    healthcheck:
+      test: ['CMD', 'pg_isready', '-h', '127.0.0.1', '-U', 'ordex_test', '-d', 'ordex_bi_test']
+      interval: 3s
+      timeout: 3s
+      retries: 25
+  test-api:
+    image: ordex-bi-tools:5.1
+    networks: [tests]
+    user: node
+    security_opt: [no-new-privileges:true]
+    cap_drop: [ALL]
+    mem_limit: 1400m
+    cpus: 1
+    environment:
+      NODE_ENV: test
+      INTEGRATION: 'true'
+      DATABASE_URL: postgresql://ordex_test:${TEST_DB_PASSWORD:?Use scripts/test-postgres.sh}@test-db:5432/ordex_bi_test
+    working_dir: /workspace/apps/api
+    command:
+      [
+        'sh',
+        '-ec',
+        'node test/check-db.cjs && pnpm exec prisma migrate deploy && pnpm exec jest --runInBand --coverage --coverageReporters=text --collectCoverageFrom=src/**/*.ts',
+      ]
+networks:
+  tests:
+    name: ordex-bi-tests
+    internal: true

@@ -1,0 +1,149 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum FinancingStatus {
+  ACTIVE
+  SETTLED
+}
+
+model Role {
+  code      String   @id @db.VarChar(32)
+  users     User[]
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+}
+
+model User {
+  id           String     @id @default(uuid()) @db.Uuid
+  email        String     @unique @db.VarChar(254)
+  roleCode     String     @db.VarChar(32)
+  role         Role       @relation(fields: [roleCode], references: [code], onDelete: Restrict)
+  passwordHash String?
+  enabled      Boolean    @default(false)
+  events       AuditLog[]
+  createdAt    DateTime   @default(now()) @db.Timestamptz(3)
+  updatedAt    DateTime   @default(now()) @updatedAt @db.Timestamptz(3)
+
+  @@index([roleCode])
+}
+
+model Branch {
+  id         String      @id @default(uuid()) @db.Uuid
+  code       String      @unique @db.VarChar(16)
+  name       String      @db.VarChar(100)
+  customers  Customer[]
+  financings Financing[]
+  createdAt  DateTime    @default(now()) @db.Timestamptz(3)
+  updatedAt  DateTime    @default(now()) @updatedAt @db.Timestamptz(3)
+}
+
+model Customer {
+  active     Boolean     @default(true)
+  id         String      @id @default(uuid()) @db.Uuid
+  code       String      @unique @db.VarChar(32)
+  name       String      @db.VarChar(120)
+  email      String      @unique @db.VarChar(254)
+  branchId   String      @db.Uuid
+  branch     Branch      @relation(fields: [branchId], references: [id], onDelete: Restrict)
+  financings Financing[]
+  createdAt  DateTime    @default(now()) @db.Timestamptz(3)
+  updatedAt  DateTime    @default(now()) @updatedAt @db.Timestamptz(3)
+
+  @@index([branchId, name])
+}
+
+model Financing {
+  id           String          @id @default(uuid()) @db.Uuid
+  code         String          @unique @db.VarChar(32)
+  customerId   String          @db.Uuid
+  customer     Customer        @relation(fields: [customerId], references: [id], onDelete: Restrict)
+  branchId     String          @db.Uuid
+  branch       Branch          @relation(fields: [branchId], references: [id], onDelete: Restrict)
+  principal    Decimal         @db.Decimal(14, 2)
+  currency     String          @default("USD") @db.Char(3)
+  issuedOn     DateTime        @db.Date
+  term         Int
+  status       FinancingStatus @default(ACTIVE)
+  installments Installment[]
+  payments     Payment[]
+  createdAt    DateTime        @default(now()) @db.Timestamptz(3)
+  updatedAt    DateTime        @default(now()) @updatedAt @db.Timestamptz(3)
+
+  @@index([customerId, issuedOn])
+  @@index([branchId, issuedOn])
+  @@index([status, issuedOn])
+}
+
+model Installment {
+  id          String              @id @default(uuid()) @db.Uuid
+  financingId String              @db.Uuid
+  financing   Financing           @relation(fields: [financingId], references: [id], onDelete: Restrict)
+  number      Int
+  dueOn       DateTime            @db.Date
+  amount      Decimal             @db.Decimal(14, 2)
+  allocations PaymentAllocation[]
+  createdAt   DateTime            @default(now()) @db.Timestamptz(3)
+  updatedAt   DateTime            @default(now()) @updatedAt @db.Timestamptz(3)
+
+  @@unique([financingId, number])
+  @@unique([financingId, id])
+  @@index([dueOn])
+}
+
+model Payment {
+  reversalReason String?             @db.VarChar(300)
+  reversedBy     String?             @db.VarChar(64)
+  id             String              @id @default(uuid()) @db.Uuid
+  financingId    String              @db.Uuid
+  financing      Financing           @relation(fields: [financingId], references: [id], onDelete: Restrict)
+  reference      String              @unique @db.VarChar(64)
+  amount         Decimal             @db.Decimal(14, 2)
+  paidAt         DateTime            @db.Timestamptz(3)
+  reversedAt     DateTime?           @db.Timestamptz(3)
+  allocations    PaymentAllocation[]
+  createdAt      DateTime            @default(now()) @db.Timestamptz(3)
+  updatedAt      DateTime            @default(now()) @updatedAt @db.Timestamptz(3)
+
+  @@unique([financingId, id])
+  @@index([financingId, paidAt])
+  @@index([paidAt])
+  @@index([reversedAt])
+}
+
+model PaymentAllocation {
+  financingId   String      @db.Uuid
+  paymentId     String      @db.Uuid
+  installmentId String      @db.Uuid
+  payment       Payment     @relation(fields: [financingId, paymentId], references: [financingId, id], onDelete: Restrict, onUpdate: Restrict)
+  installment   Installment @relation(fields: [financingId, installmentId], references: [financingId, id], onDelete: Restrict, onUpdate: Restrict)
+  amount        Decimal     @db.Decimal(14, 2)
+  createdAt     DateTime    @default(now()) @db.Timestamptz(3)
+
+  @@id([paymentId, installmentId])
+  @@index([installmentId])
+}
+
+model AuditLog {
+  id        String   @id @default(uuid()) @db.Uuid
+  actorId   String?  @db.Uuid
+  actor     User?    @relation(fields: [actorId], references: [id], onDelete: Restrict)
+  action    String   @db.VarChar(64)
+  metadata  Json
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+
+  @@index([actorId, createdAt])
+  @@index([action, createdAt])
+}
+
+model FinancialRequest {
+  key         String   @id @db.VarChar(128)
+  operation   String   @db.VarChar(100)
+  fingerprint String   @db.Char(64)
+  response    Json
+  createdAt   DateTime @default(now()) @db.Timestamptz(3)
+}

@@ -1,0 +1,15 @@
+# Package directory in Netlify UI: apps/web. Base defaults to the workspace root.
+[build]
+  command = "pnpm --filter @ordex-bi/web build"
+  publish = "apps/web/.next"
+
+[build.environment]
+  NODE_VERSION = "22.23.3"
+  PNPM_FLAGS = "--frozen-lockfile --shamefully-hoist"
+  NEXT_TELEMETRY_DISABLED = "1"
+
+[context.deploy-preview]
+  ignore = "exit 0"
+
+[context.branch-deploy]
+  ignore = "exit 0"

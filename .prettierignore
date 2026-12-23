@@ -1,0 +1,13 @@
+.local
+.aws
+.agents
+.codex
+.git
+**/.next
+**/dist
+**/next-env.d.ts
+pnpm-lock.yaml
+coverage
+
+/REPORTE*.md
+.netlify

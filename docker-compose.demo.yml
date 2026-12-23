@@ -1,0 +1,48 @@
+# Optional overlay. Requires a separate read-only role and explicit activation.
+services:
+  demo-api:
+    profiles: [demo]
+    build:
+      context: .
+      dockerfile: infrastructure/docker/Dockerfile
+      target: api-prod
+    user: node
+    init: true
+    security_opt: [no-new-privileges:true]
+    cap_drop: [ALL]
+    read_only: true
+    tmpfs: ['/tmp:size=32m,mode=1777']
+    restart: 'on-failure:3'
+    mem_limit: 512m
+    cpus: 0.5
+    logging:
+      driver: json-file
+      options:
+        max-size: '10m'
+        max-file: '3'
+    networks:
+      data: {}
+      demo-proxy:
+        aliases: [ordex-bi-reader]
+    environment:
+      APP_MODE: production
+      API_PORT: '4100'
+      API_HOST: 0.0.0.0
+      ENABLE_DOCS: 'false'
+      PUBLIC_DEMO_MODE: 'true'
+      DEMO_API_TOKEN: ${DEMO_API_TOKEN:?Configure a separate service secret}
+      DATABASE_URL: 'postgresql://ordex_reader:${DEMO_READER_PASSWORD:?Configure a read-only database login}@postgres:5432/ordex_bi_demo?schema=public&connect_timeout=3&connection_limit=3'
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - "fetch('http://127.0.0.1:4100/api/v1/branches?limit=1',{headers:{Authorization:'Bearer '+process.env.DEMO_API_TOKEN}}).then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
+      interval: 30s
+      timeout: 8s
+      retries: 3
+      start_period: 40s
+networks:
+  demo-proxy:
+    internal: true
+    name: ordex-bi-demo-proxy

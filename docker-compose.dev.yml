@@ -1,0 +1,17 @@
+services:
+  api:
+    environment:
+      APP_MODE: private-development
+    env_file:
+      - path: .env.private
+        required: false
+    build:
+      target: api-dev
+    volumes:
+      - ./apps/api/src:/workspace/apps/api/src:ro
+      - ./apps/api/prisma:/workspace/apps/api/prisma:ro
+  web:
+    build:
+      target: web-dev
+    volumes:
+      - ./apps/web/app:/workspace/apps/web/app:ro

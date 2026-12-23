@@ -1,0 +1,13 @@
+services:
+  api:
+    environment:
+      ENABLE_DOCS: 'false'
+      APP_MODE: production
+    read_only: true
+    tmpfs:
+      - /tmp:size=32m,mode=1777
+  web:
+    read_only: true
+    tmpfs:
+      - /tmp:size=32m,mode=1777
+      - /workspace/apps/web/.next/cache:size=64m,uid=1000,gid=1000

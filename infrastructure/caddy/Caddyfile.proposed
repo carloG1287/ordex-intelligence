@@ -1,0 +1,24 @@
+# Standalone proposal. Only the authenticated read service joins this proxy network.
+api-bi.ordex.lat {
+	@dashboard {
+		method GET
+		path /api/v1/branches /api/v1/customers /api/v1/financings /api/v1/installments /api/v1/installments/upcoming /api/v1/payments /api/v1/dashboard/summary /api/v1/dashboard/branches /api/v1/dashboard/recent-payments /api/v1/analytics/aging /api/v1/analytics/trends
+	}
+	handle @dashboard {
+		reverse_proxy ordex-bi-reader:4100 {
+			header_up -Cookie
+			header_up -X-Private-Key
+			header_down -X-Powered-By
+			transport http {
+				dial_timeout 3s
+				response_header_timeout 9s
+			}
+		}
+	}
+	handle {
+		respond 404
+	}
+	handle_errors {
+		respond "Consulta no disponible" 502
+	}
+}
